@@ -1,19 +1,20 @@
+# keep in sync with GO_VERSION in Taskfile.yml
+ARG GO_VERSION=1.27.5
+
 # ------------------------------------------------------------
-FROM golang:1.22 AS builder
+FROM golang:${GO_VERSION} AS builder
 
 WORKDIR /build
 
-COPY go.mod go.sum ./
-RUN go mod download
-
+# NB: dependencies are vendored
 COPY . .
 
 ARG VERSION
 
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-X go.virtualstaticvoid.com/metadock/Version=${VERSION}" -o /metadock .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-X main.Version=${VERSION}" -o /metadock .
 
 # ------------------------------------------------------------
-FROM alpine:3.20 AS base
+FROM alpine:3.25 AS base
 
 RUN apk add --no-cache tini curl
 
@@ -28,7 +29,8 @@ COPY README.md LICENSE /opt/metadock/
 
 ENV PORT=80
 
-HEALTHCHECK --interval=5s \
+# unhealthy until credentials are loaded
+HEALTHCHECK --interval=5s --start-period=30s \
   CMD curl -sSfL http://127.0.0.1:${PORT}/health/ > /dev/null
 
 ENTRYPOINT ["/sbin/tini", "--", "/opt/metadock/bin/metadock"]

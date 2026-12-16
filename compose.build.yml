@@ -6,6 +6,7 @@ services:
       target: app
       args:
         VERSION: "${VERSION}"
+        GO_VERSION: "${GO_VERSION}"
       labels:
         version: "${VERSION}"
         repository: "https://github.com/virtualstaticvoid/metadock"
