@@ -38,6 +38,19 @@ tasks:
       - "{{.GO_RUN}} sh -c 'test -z \"$(gofmt -l *.go | tee /dev/stderr)\"'"
       - "{{.GO_RUN}} go vet ./..."
 
+  test:unit:
+    desc: "Run unit and latency tests (doesn't need AWS credentials)."
+    cmds:
+      - task: vet
+      - "{{.GO_RUN}} go test -timeout 2m -race ./..."
+      # timings are only meaningful without the race detector
+      - "{{.GO_RUN}} go test -timeout 2m -count=1 -v -run 'TestFast|Allocations' ./..."
+
+  bench:
+    desc: "Run benchmarks."
+    cmds:
+      - "{{.GO_RUN}} go test -run '^$' -bench . ./..."
+
   deps:upgrade:
     desc: "Upgrade Go modules to their latest versions and vendor them."
     cmds:
