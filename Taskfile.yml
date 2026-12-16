@@ -2,20 +2,75 @@
 ---
 version: '3'
 
+vars:
+  # single source of the Go version, for development tasks and image builds
+  GO_VERSION: "1.27.5"
+  HOST_UID:
+    sh: id -u
+  HOST_GID:
+    sh: id -g
+  GO_RUN: "docker compose -f compose.dev.yml run --rm -T --quiet-pull go"
+
+env:
+  GO_VERSION: "{{.GO_VERSION}}"
+  HOST_UID: "{{.HOST_UID}}"
+  HOST_GID: "{{.HOST_GID}}"
+
 tasks:
   default:
     silent: true
     cmds:
       - task --list
 
+  go:
+    desc: "Run any go command in a container, e.g. task go -- version"
+    cmds:
+      - "{{.GO_RUN}} go {{.CLI_ARGS}}"
+
+  fmt:
+    desc: "Format Go code."
+    cmds:
+      - "{{.GO_RUN}} sh -c 'gofmt -l -w *.go'"
+
+  vet:
+    desc: "Check formatting and run static checks."
+    cmds:
+      - "{{.GO_RUN}} sh -c 'test -z \"$(gofmt -l *.go | tee /dev/stderr)\"'"
+      - "{{.GO_RUN}} go vet ./..."
+
+  test:unit:
+    desc: "Run unit and latency tests (doesn't need AWS credentials)."
+    cmds:
+      - task: vet
+      - "{{.GO_RUN}} go test -timeout 2m -race ./..."
+      # timings are only meaningful without the race detector
+      - "{{.GO_RUN}} go test -timeout 2m -count=1 -v -run 'TestFast|Allocations' ./..."
+
+  bench:
+    desc: "Run benchmarks."
+    cmds:
+      - "{{.GO_RUN}} go test -run '^$' -bench . ./..."
+
+  deps:upgrade:
+    desc: "Upgrade Go modules to their latest versions and vendor them."
+    cmds:
+      - "{{.GO_RUN}} go mod edit -go={{.GO_VERSION}}"
+      - "{{.GO_RUN}} go get -u ."
+      - task: deps:vendor
+
+  deps:vendor:
+    desc: "Tidy and vendor Go modules."
+    cmds:
+      - "{{.GO_RUN}} go mod tidy"
+      - "{{.GO_RUN}} go mod vendor"
+
   build:
     desc: "Build container images."
     env:
       COMPOSE_FILE: "compose.metadock.yml:compose.build.yml:compose.test.yml"
-      GIT_SHA:
-        sh: echo "$(git rev-parse --short HEAD)$(git diff-index --quiet HEAD -- || echo '-dirty')"
+      # e.g. v1.0.1, or v1.0.1-6-g85ab741 for commits since the tag
       VERSION:
-        sh: echo "$(head -n 1 VERSION)-${GIT_SHA}"
+        sh: git describe --tags --always --dirty 2>/dev/null || echo dev
     cmds:
       - docker compose build
 
@@ -31,6 +86,11 @@ tasks:
       - docker compose up --force-recreate --detach --wait || { docker compose logs; exit 1; }
       - docker compose logs metadock
       - docker compose exec -it test /test.sh {{if .HIDE_OUTPUT}}> /dev/null{{end}}
+
+  test:refresh:
+    desc: "Test live refresh of credentials, using containers (doesn't need AWS credentials). Run `task build` first."
+    cmds:
+      - ./test-refresh.sh
 
   example:
     desc: "Run example."

@@ -1,0 +1,3 @@
+# Go build and module caches (see compose.dev.yml)
+*
+!.gitignore

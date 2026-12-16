@@ -27,12 +27,23 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v2
+        with:
+          fetch-depth: 0 # tags are needed for the version
 
       - name: Install Task
         uses: arduino/setup-task@v2
         with:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unit test
+        run: task test:unit
+
+      - name: Build
+        run: task build
+
+      - name: Test refresh
+        run: task test:refresh
 
       # https://github.com/aws-actions/configure-aws-credentials/issues/112
       # - name: Configure AWS credentials
@@ -47,9 +58,6 @@ jobs:
           aws configure set profile.${AWS_PROFILE}.aws_access_key_id "${{ secrets.AWS_ACCESS_KEY_ID }}"
           aws configure set profile.${AWS_PROFILE}.aws_secret_access_key "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
           aws configure set profile.${AWS_PROFILE}.region "${{ secrets.AWS_REGION }}"
-
-      - name: Build
-        run: task build
 
       - name: Test
         run: task test -- true
