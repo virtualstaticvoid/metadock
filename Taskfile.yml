@@ -88,6 +88,11 @@ tasks:
       - docker compose logs metadock
       - docker compose exec -it test /test.sh {{if .HIDE_OUTPUT}}> /dev/null{{end}}
 
+  test:refresh:
+    desc: "Test live refresh of credentials, using containers (doesn't need AWS credentials). Run `task build` first."
+    cmds:
+      - ./test-refresh.sh
+
   example:
     desc: "Run example."
     vars:

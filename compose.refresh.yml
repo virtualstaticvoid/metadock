@@ -1,0 +1,21 @@
+#
+# Tests that changes to the host's AWS credentials take effect
+# See test-refresh.sh
+#
+---
+name: metadock-refresh
+
+services:
+  metadock:
+    image: "ghcr.io/virtualstaticvoid/metadock:latest"
+    pull_policy: never # must be built locally
+    volumes:
+      - "${TEST_AWS_DIR:?run via task}:/root/.aws:ro"
+
+  test:
+    image: "ghcr.io/virtualstaticvoid/metadock-test:latest"
+    pull_policy: never
+    init: true
+    environment:
+      # NB: timeout and attempts are left as the defaults of the AWS CLI
+      AWS_EC2_METADATA_SERVICE_ENDPOINT: "http://metadock/"

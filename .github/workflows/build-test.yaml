@@ -34,6 +34,15 @@ jobs:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Unit test
+        run: task test:unit
+
+      - name: Build
+        run: task build
+
+      - name: Test refresh
+        run: task test:refresh
+
       # https://github.com/aws-actions/configure-aws-credentials/issues/112
       # - name: Configure AWS credentials
       #   uses: aws-actions/configure-aws-credentials@v4
@@ -47,9 +56,6 @@ jobs:
           aws configure set profile.${AWS_PROFILE}.aws_access_key_id "${{ secrets.AWS_ACCESS_KEY_ID }}"
           aws configure set profile.${AWS_PROFILE}.aws_secret_access_key "${{ secrets.AWS_SECRET_ACCESS_KEY }}"
           aws configure set profile.${AWS_PROFILE}.region "${{ secrets.AWS_REGION }}"
-
-      - name: Build
-        run: task build
 
       - name: Test
         run: task test -- true
