@@ -1,0 +1,24 @@
+#
+# Go toolchain for development, so that Go isn't needed on the host.
+# Use via the tasks in Taskfile.yml, e.g. `task go -- version`
+#
+# NB: the host's ~/.aws directory is deliberately not mounted
+#
+---
+name: metadock-dev
+
+services:
+  go:
+    image: "golang:${GO_VERSION:?run via task}"
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /src
+    volumes:
+      - ".:/src"
+    environment:
+      HOME: /tmp
+      GOCACHE: /src/.cache/go-build
+      GOMODCACHE: /src/.cache/go-mod
+      GOFLAGS: "-buildvcs=false"
+      GOTOOLCHAIN: local
+      # never fall through to a real metadata service
+      AWS_EC2_METADATA_DISABLED: "true"

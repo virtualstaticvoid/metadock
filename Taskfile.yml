@@ -2,11 +2,54 @@
 ---
 version: '3'
 
+vars:
+  # single source of the Go version, for development tasks and image builds
+  GO_VERSION: "1.27.5"
+  HOST_UID:
+    sh: id -u
+  HOST_GID:
+    sh: id -g
+  GO_RUN: "docker compose -f compose.dev.yml run --rm -T --quiet-pull go"
+
+env:
+  GO_VERSION: "{{.GO_VERSION}}"
+  HOST_UID: "{{.HOST_UID}}"
+  HOST_GID: "{{.HOST_GID}}"
+
 tasks:
   default:
     silent: true
     cmds:
       - task --list
+
+  go:
+    desc: "Run any go command in a container, e.g. task go -- version"
+    cmds:
+      - "{{.GO_RUN}} go {{.CLI_ARGS}}"
+
+  fmt:
+    desc: "Format Go code."
+    cmds:
+      - "{{.GO_RUN}} sh -c 'gofmt -l -w *.go'"
+
+  vet:
+    desc: "Check formatting and run static checks."
+    cmds:
+      - "{{.GO_RUN}} sh -c 'test -z \"$(gofmt -l *.go | tee /dev/stderr)\"'"
+      - "{{.GO_RUN}} go vet ./..."
+
+  deps:upgrade:
+    desc: "Upgrade Go modules to their latest versions and vendor them."
+    cmds:
+      - "{{.GO_RUN}} go mod edit -go={{.GO_VERSION}}"
+      - "{{.GO_RUN}} go get -u ."
+      - task: deps:vendor
+
+  deps:vendor:
+    desc: "Tidy and vendor Go modules."
+    cmds:
+      - "{{.GO_RUN}} go mod tidy"
+      - "{{.GO_RUN}} go mod vendor"
 
   build:
     desc: "Build container images."
