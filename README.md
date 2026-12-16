@@ -22,9 +22,27 @@ available inside an EC2 instance:
 `MetaDock` responds with the same metadata format as a real EC2 instance, enabling AWS SDKs and CLI
 commands inside containers to authenticate transparently.
 
-It relies on the developer obtaining AWS credentials on the host machine *before* running the `metadock` 
-service. If long-lived (static) credentials are found, the service will generate session credentials, 
-with a default expiry of 12 hours.
+It relies on the developer obtaining AWS credentials on the host machine. If long-lived (static)
+credentials are found, the service will generate session credentials, with a default expiry of 12 hours.
+
+### Refreshing credentials
+
+Changes to the AWS credentials on the host take effect within a few seconds, *without* restarting the
+`metadock` service. For example, after running `aws sso login`, `aws login` or `aws configure`, or after
+editing `~/.aws/credentials`. Credentials are also renewed before they expire.
+
+* If there are no valid credentials, then `metadock` keeps running but is *unhealthy*, and responds with
+  a `503` status. It recovers by itself once you've logged in.
+* If credentials can't be reloaded, the existing ones are used until they expire.
+* AWS SDKs hold on to credentials until shortly before they expire. So that applications which are already
+  running notice changes too, `metadock` reports an expiry of at most 30 minutes. With `boto3` changes are
+  picked up within about 15 minutes, and other SDKs may take up to 30 minutes. Restart the *application* for
+  it to be immediate. Use the `METADOCK_MAX_CREDENTIAL_TTL` environment variable to change the limit
+  (e.g. `1h`), or set it to `0` to report the actual expiry.
+* Since the `~/.aws` directory is mounted read-only, `metadock` can't renew an expired SSO or `aws login`
+  *session* itself. Run any AWS CLI command on the host using the profile, or log in again, and
+  `metadock` will pick it up.
+* Using a *different* profile does require a restart, since it's an argument of the service.
 
 ## Usage
 
@@ -33,7 +51,6 @@ with a default expiry of 12 hours.
 * AWS CLI v2 installed and configured (`aws configure`, `aws sso login`, or equivalent)
 * AWS configuration profile with valid credentials.
 * Docker and `docker-compose`
-* [Task][task] for running development tasks
 
 ### Quickstart
 
@@ -69,13 +86,13 @@ The `MetaDock` service can be used in one of the following ways.
    
       metadock:
         image:  "ghcr.io/virtualstaticvoid/metadock:latest"
-        command: "${AWS_PROFLE:-default}"
-      volumes:
-        - "${HOME}/.aws:/root/.aws:ro"
+        command: "${AWS_PROFILE:-default}"
+        volumes:
+          - "${HOME}/.aws:/root/.aws:ro"
 
       your_service:
         image: "..."
-        env:
+        environment:
           AWS_EC2_METADATA_SERVICE_ENDPOINT: http://metadock/
 
     ```
@@ -103,7 +120,7 @@ Optionally, from within the respective services (using the `docker exec` command
 
 ## Building and Testing
 
-This project uses [Task][task] to manage common development workflows.
+Only Docker and [Task][task] are needed for development. Go doesn't need to be installed, as it's run in a container.
 
 ### Build the service
 
@@ -114,7 +131,24 @@ task build
 #### Run tests
 
 ```bash
-task test
+task test:unit     # unit and latency tests
+task test:refresh  # end-to-end test of refreshing credentials, after `task build`
+task test          # end-to-end test using your AWS profile, after `task build`
+```
+
+Only `task test` needs AWS credentials.
+
+AWS SDKs have very short timeouts for the metadata service, e.g. `boto3` makes a single attempt with a timeout
+of 1 second. Therefore credentials must never be loaded while handling a request, which the latency tests verify.
+
+#### Other development tasks
+
+```bash
+task go -- <args>   # run any go command
+task fmt            # format code
+task vet            # check formatting and run static checks
+task bench          # run benchmarks
+task deps:upgrade   # upgrade and vendor dependencies
 ```
 
 #### Cleanup artifacts
@@ -123,10 +157,10 @@ task test
 task clean
 ```
 
-Alternatively, you can run it directly on the host.
+Alternatively, you can run it directly on the host (Linux).
 
 ```bash
-go build -o metadock .
+task go -- build -o metadock .
 PORT=8080 ./metadock <profile-name>
 ```
 
