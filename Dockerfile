@@ -9,7 +9,7 @@ WORKDIR /build
 # NB: dependencies are vendored
 COPY . .
 
-ARG VERSION
+ARG VERSION=dev
 
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-X main.Version=${VERSION}" -o /metadock .
 

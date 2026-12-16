@@ -68,10 +68,9 @@ tasks:
     desc: "Build container images."
     env:
       COMPOSE_FILE: "compose.metadock.yml:compose.build.yml:compose.test.yml"
-      GIT_SHA:
-        sh: echo "$(git rev-parse --short HEAD)$(git diff-index --quiet HEAD -- || echo '-dirty')"
+      # e.g. v1.0.1, or v1.0.1-6-g85ab741 for commits since the tag
       VERSION:
-        sh: echo "$(head -n 1 VERSION)-${GIT_SHA}"
+        sh: git describe --tags --always --dirty 2>/dev/null || echo dev
     cmds:
       - docker compose build
 

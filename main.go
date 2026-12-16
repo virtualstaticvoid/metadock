@@ -16,7 +16,7 @@ import (
 )
 
 // Version is set at build time, via -ldflags="-X main.Version=..."
-var Version = "0.0.0"
+var Version = "dev"
 
 const (
 	DefaultPort             = "8080"

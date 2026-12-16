@@ -128,6 +128,8 @@ Only Docker and [Task][task] are needed for development. Go doesn't need to be i
 task build
 ```
 
+The version is taken from the git tag (`git describe --tags`). Pushing a `v*.*.*` tag publishes the container image.
+
 #### Run tests
 
 ```bash
